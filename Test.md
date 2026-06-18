@@ -118,3 +118,251 @@ So my recommendation:
 ```
 
 That's a very natural next step.
+
+
+Yes, but before running it, let's verify whether `slug` is already protected by a constraint.
+
+In PostgreSQL:
+
+```sql
+\d products
+```
+
+or
+
+```sql
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE tablename = 'products';
+```
+
+If you truly have **no index on slug**, then:
+
+```sql
+CREATE UNIQUE INDEX idx_products_slug
+ON products(slug);
+```
+
+is exactly what I would add.
+
+Why unique?
+
+Because your application already treats slug as unique:
+
+```text
+/products/mango-mission-shirt
+/products/rust-dev-cat
+```
+
+Two products with the same slug would be a bug.
+
+The unique index gives you:
+
+```text
+✓ Faster lookup
+✓ Enforces uniqueness
+✓ Prevents bad data
+```
+
+---
+
+Before creating it, let's measure the current performance.
+
+Run:
+
+```bash
+./catbench run \
+  --url http://localhost:8080/products/mango-mission-shirt \
+  --duration 10s \
+  --concurrency 50 \
+  --save results/product-detail-before-index.json
+```
+
+Then create the index:
+
+```sql
+CREATE UNIQUE INDEX idx_products_slug
+ON products(slug);
+```
+
+Then benchmark again:
+
+```bash
+./catbench run \
+  --url http://localhost:8080/products/mango-mission-shirt \
+  --duration 10s \
+  --concurrency 50 \
+  --save results/product-detail-after-index.json
+```
+
+Compare:
+
+```bash
+./catbench compare \
+  results/product-detail-before-index.json \
+  results/product-detail-after-index.json
+```
+
+One thing to keep in mind: your table currently has only about 5 products.
+
+With 5 rows, the index may show **almost no improvement** because PostgreSQL can scan the whole table instantly.
+
+That's actually an important lesson:
+
+```text
+Indexes are not magic.
+They help when data size grows.
+```
+
+If you want to really see the benefit, we could later seed:
+
+```text
+10,000 products
+100,000 products
+1,000,000 products
+```
+
+and benchmark again. Then you'll see exactly when the index starts paying for itself.
+
+So my recommendation is:
+
+1. Benchmark `/products/:slug` now.
+2. Add the unique index.
+3. Benchmark again.
+4. If improvement is tiny, that's expected with only a handful of rows.
+5. Later build a product seeder and test at larger scale—that's where performance engineering gets really interesting.
+
+<img width="1326" height="368" alt="image" src="https://github.com/user-attachments/assets/7deaedfa-42c4-41a6-825f-7023f8bafa54" />
+This means you **already have the index**. 🎉
+
+Your query returned:
+
+```text id="1q63pl"
+products_pkey
+CREATE UNIQUE INDEX products_pkey
+ON products(id)
+```
+
+That's your primary key index.
+
+And:
+
+```text id="1b4bdm"
+products_slug_key
+CREATE UNIQUE INDEX products_slug_key
+ON products(slug)
+```
+
+That's exactly the index I was about to tell you to create.
+
+---
+
+In PostgreSQL, this usually happens because somewhere in your schema you probably have:
+
+```sql id="8r8nmb"
+slug TEXT UNIQUE NOT NULL
+```
+
+or
+
+```sql id="1i9vxy"
+UNIQUE(slug)
+```
+
+When PostgreSQL sees a UNIQUE constraint, it automatically creates a unique index.
+
+So:
+
+```text id="6azev4"
+UNIQUE constraint
+        ↓
+Automatic index
+        ↓
+products_slug_key
+```
+
+---
+
+This means:
+
+```text id="2ek2om"
+✓ slug lookup already optimized
+✓ uniqueness already enforced
+✓ no migration needed
+```
+
+Do **not** create another slug index.
+
+If you run:
+
+```sql id="d11z4f"
+CREATE UNIQUE INDEX idx_products_slug
+ON products(slug);
+```
+
+Postgres will either reject it or you'll end up with duplicate indexes wasting space.
+
+---
+
+The interesting lesson here is:
+
+You just discovered something senior engineers do all the time:
+
+```text id="ym5ts4"
+Don't assume.
+Measure.
+Inspect.
+Verify.
+```
+
+You thought:
+
+```text id="nkmp2i"
+Maybe I need an index.
+```
+
+Then checked:
+
+```text id="rfckw6"
+pg_indexes
+```
+
+and found:
+
+```text id="bylkrm"
+Index already exists.
+```
+
+That's exactly the right workflow.
+
+---
+
+Given what we've learned:
+
+```text id="5u5a6k"
+GET /products
+    already optimized by cache
+
+GET /products/:slug
+    already indexed
+```
+
+The next interesting bottleneck is probably:
+
+```text id="n9vscs"
+POST /orders
+```
+
+because that still does:
+
+```text id="4npgu0"
+DB write
+transaction
+order_items insert
+order insert
+payment flow
+```
+
+which is much closer to a real production workload.
+
+So after committing the cache work, I'd probably benchmark and optimize the order creation path rather than chasing more indexes on products.
