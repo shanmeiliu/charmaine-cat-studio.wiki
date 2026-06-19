@@ -366,3 +366,52 @@ payment flow
 which is much closer to a real production workload.
 
 So after committing the cache work, I'd probably benchmark and optimize the order creation path rather than chasing more indexes on products.
+
+
+Next, commit the cache work first:
+
+```bash
+cd ~/Documents/charmaine-cat-studio
+git add README.md apps/api/src/main.rs
+git commit -m "Add in-memory cache for product list endpoint"
+git push
+```
+
+Then I’d move to **POST /orders benchmarking**.
+
+Why: `GET /products` is now optimized. `products.slug` already has an index. The next real backend bottleneck is order creation because it writes to DB.
+
+Next experiment:
+
+```text
+Benchmark POST /orders
+↓
+Find bottleneck
+↓
+Optimize transaction / inserts / indexes
+↓
+Compare
+```
+
+First get a real product id:
+
+```bash
+curl http://localhost:8080/products | jq '.[0].id'
+```
+
+Then benchmark lightly, because it creates real orders:
+
+```bash
+cd ~/Documents/catbench
+
+./catbench run \
+  --url http://localhost:8080/orders \
+  --method POST \
+  --duration 10s \
+  --concurrency 10 \
+  --header "Content-Type: application/json" \
+  --body '{"items":[{"product_id":"REAL_PRODUCT_ID","quantity":1}]}' \
+  --save results/orders-before-optimization.json
+```
+
+After that we inspect DB/order code and optimize.
