@@ -120,3 +120,164 @@ compare
 ```
 
 cycle.
+
+
+
+The benchmark created approximately:
+
+```text id="qny5zf"
+28,829 orders
+```
+
+because:
+
+```text id="ubfkw7"
+Requests: 28829
+Success: 28829
+Errors: 0
+```
+
+and every successful `POST /orders` creates a new order.
+
+---
+
+Why don't you see them?
+
+Most likely one of these:
+
+### Possibility 1: Admin page is paginated
+
+Your admin page might only show:
+
+```text id="6az7s4"
+latest 20
+latest 50
+latest 100
+```
+
+orders.
+
+If that's the case, the old orders still exist in the database.
+
+---
+
+### Possibility 2: Sorted newest first
+
+You just created:
+
+```text id="4z9k6p"
+28,829
+```
+
+new orders.
+
+If the UI sorts:
+
+```sql id="s9hdv8"
+ORDER BY created_at DESC
+```
+
+then all your old orders have been pushed many pages down.
+
+---
+
+### Possibility 3: Query limit
+
+Check your backend.
+
+Look for something like:
+
+```sql id="r2k0m6"
+LIMIT 100
+```
+
+or
+
+```sql id="gmjv1n"
+LIMIT 50
+```
+
+in the admin orders query.
+
+---
+
+### Verify directly in PostgreSQL
+
+Run:
+
+```sql id="c4i7ls"
+SELECT COUNT(*)
+FROM orders;
+```
+
+I expect you'll see something like:
+
+```text id="7jdrmn"
+28900+
+```
+
+---
+
+Also check:
+
+```sql id="w4m34u"
+SELECT status, COUNT(*)
+FROM orders
+GROUP BY status;
+```
+
+and:
+
+```sql id="gxsg5e"
+SELECT MIN(created_at),
+       MAX(created_at)
+FROM orders;
+```
+
+---
+
+This is actually another lesson:
+
+Load testing against a production-style endpoint can generate a lot of data.
+
+Creating:
+
+```text id="gdnzk5"
+28k orders
+```
+
+during a benchmark is usually something you'd avoid in a real system.
+
+Senior engineers often create:
+
+```text id="z3j7d4"
+benchmark endpoints
+test databases
+database reset scripts
+```
+
+so performance tests don't pollute business data.
+
+---
+
+I would actually add to your backlog:
+
+```text id="sr20zm"
+Catbench Scenario Mode
+
+POST /orders benchmark
+
+--cleanup
+or
+--dry-run
+or
+benchmark against a test database
+```
+
+For now, I'd run:
+
+```sql id="n8jvde"
+SELECT COUNT(*) FROM orders;
+```
+
+and tell me the number. My guess is you'll find all those orders are still there.
