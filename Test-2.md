@@ -281,3 +281,196 @@ SELECT COUNT(*) FROM orders;
 ```
 
 and tell me the number. My guess is you'll find all those orders are still there.
+
+
+This is actually a great sign. 😄
+
+Your benchmark wasn't fake traffic—it generated real rows.
+
+```text
+orders table: 28,836 rows
+```
+
+That means you now have something most hobby projects don't:
+
+```text
+Real data volume
+```
+
+Not huge yet, but enough to start seeing differences between:
+
+```text
+100 rows
+1,000 rows
+10,000 rows
+30,000 rows
+```
+
+---
+
+What I like about this setup is that you're accidentally building exactly the kind of performance lab senior engineers use:
+
+```text
+Charmaine Cat Studio
+        +
+Catbench
+        +
+Real database
+```
+
+Now when you optimize something, you can actually measure:
+
+```text
+Before
+  28k orders
+
+After
+  28k orders
+
+Same workload
+```
+
+instead of guessing.
+
+---
+
+A few experiments become interesting now:
+
+### 1. Benchmark admin orders page
+
+Right now your admin dashboard probably does:
+
+```sql
+SELECT *
+FROM orders
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+Benchmark:
+
+```bash
+./catbench run \
+  --url http://localhost:8080/admin/orders \
+  --duration 10s \
+  --concurrency 20
+```
+
+Then look at indexes.
+
+---
+
+### 2. Check indexes on orders
+
+Run:
+
+```sql
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE tablename='orders';
+```
+
+I wouldn't be surprised if you only have:
+
+```text
+orders_pkey
+```
+
+and no index on:
+
+```text
+created_at
+status
+updated_at
+```
+
+which would be a nice optimization exercise.
+
+---
+
+### 3. Add an order cleanup tool
+
+You probably don't want:
+
+```text
+500,000 benchmark orders
+```
+
+eventually.
+
+A simple endpoint or SQL script:
+
+```sql
+DELETE FROM orders
+WHERE status='pending';
+```
+
+or
+
+```sql
+TRUNCATE orders CASCADE;
+```
+
+for development can be handy.
+
+---
+
+### 4. Seed 100k products
+
+This one is particularly educational.
+
+Right now:
+
+```text
+products = 5 rows
+orders = 28k rows
+```
+
+I'd eventually add:
+
+```text
+seed-products --count 100000
+```
+
+and then benchmark:
+
+```text
+GET /products/:slug
+Search
+Category filtering
+Pagination
+```
+
+This is where indexes start becoming visible.
+
+---
+
+The thing I'm most excited about is that you now have:
+
+```text
+Catbench = benchmark tool
+Charmaine Cat Studio = system under test
+```
+
+That's exactly how many infrastructure engineers learn performance tuning. They don't start with Kubernetes or Kafka. They start with:
+
+```text
+Measure
+↓
+Optimize
+↓
+Measure again
+↓
+Prove improvement
+```
+
+And you've already done that once with the cache:
+
+```text
+~6.5k RPS
+    ↓
+~30.6k RPS
+(+365%)
+```
+
+That's a real performance win backed by data, not a theoretical optimization.
