@@ -474,3 +474,153 @@ And you've already done that once with the cache:
 ```
 
 That's a real performance win backed by data, not a theoretical optimization.
+
+This is excellent. You've just found your next performance project.
+
+Your `orders` table currently has:
+
+```text
+orders_pkey
+CREATE UNIQUE INDEX orders_pkey ON orders(id)
+```
+
+and **nothing else**.
+
+That means queries like:
+
+```sql
+SELECT *
+FROM orders
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+or
+
+```sql
+SELECT *
+FROM orders
+WHERE status = 'pending';
+```
+
+are probably doing table scans once the table gets larger.
+
+---
+
+### What I'd do next
+
+Let's see how PostgreSQL is executing the admin orders query.
+
+Run:
+
+```sql
+EXPLAIN ANALYZE
+SELECT *
+FROM orders
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+This is one of the most valuable tools you'll learn as a backend engineer.
+
+It will tell you things like:
+
+```text
+Seq Scan
+Sort
+Index Scan
+Execution Time
+Rows
+```
+
+---
+
+### What I expect
+
+With ~28k rows and no index:
+
+```text
+Seq Scan on orders
+Sort on created_at
+```
+
+Something like:
+
+```text
+Sort Key: created_at DESC
+Seq Scan on orders
+```
+
+---
+
+### If that's true
+
+Then we add:
+
+```sql
+CREATE INDEX idx_orders_created_at
+ON orders(created_at DESC);
+```
+
+and rerun:
+
+```sql
+EXPLAIN ANALYZE
+SELECT *
+FROM orders
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+Ideally it becomes:
+
+```text
+Index Scan using idx_orders_created_at
+```
+
+instead of:
+
+```text
+Seq Scan + Sort
+```
+
+---
+
+### Why this is a great learning exercise
+
+You're now moving into real performance engineering:
+
+```text
+1. Generate 28k orders
+2. Measure query plan
+3. Add index
+4. Measure again
+5. Benchmark endpoint again
+6. Compare results with Catbench
+```
+
+This is exactly the workflow used by senior backend engineers.
+
+---
+
+### Even better
+
+Later, after you add:
+
+```sql
+CREATE INDEX idx_orders_created_at
+ON orders(created_at DESC);
+```
+
+we can benchmark:
+
+```bash
+./catbench run \
+  --url http://localhost:8080/admin/orders \
+  --duration 10s \
+  --concurrency 20
+```
+
+save before/after results and prove the optimization with actual numbers.
+
+That's much more valuable than randomly adding indexes and hoping they help.
