@@ -201,3 +201,49 @@ So my recommendation:
 3. Show me the new query plan
 
 I expect we'll see PostgreSQL switch from a sequential scan to an index scan. That is your first measurable database optimization on Charmaine Cat Studio. 🚀
+
+<img width="1712" height="572" alt="image" src="https://github.com/user-attachments/assets/892588cf-057b-48cb-93aa-65922c39ffab" />
+Perfect. This is a real DB optimization win.
+
+Before index:
+
+```text
+Seq Scan + Sort
+Execution Time: 12.620 ms
+```
+
+After index:
+
+```text
+Index Scan using idx_orders_created_at
+Execution Time: 0.446 ms
+```
+
+That is about:
+
+```text
+~28x faster
+```
+
+PostgreSQL now reads the B-tree index in `created_at DESC` order and stops after 100 rows, instead of scanning and sorting all 28,836 orders.
+
+I would save this SQL as a migration/script:
+
+```sql
+CREATE INDEX IF NOT EXISTS idx_orders_created_at
+ON orders(created_at DESC);
+```
+
+Next, benchmark the actual endpoint:
+
+```bash
+cd ~/Documents/catbench
+
+./catbench run \
+  --url http://localhost:8080/admin/orders \
+  --duration 10s \
+  --concurrency 20 \
+  --save results/admin-orders-after-index.json
+```
+
+If you have an old before-index result, compare it. If not, this still becomes your new baseline.
