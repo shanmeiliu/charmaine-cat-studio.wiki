@@ -1,4 +1,5 @@
 <img width="386" height="192" alt="image" src="https://github.com/user-attachments/assets/fef896eb-7244-4587-b260-264c9ec3768b" />
+
 That explains why the composite index isn't helping much right now.
 
 Your data distribution is:
