@@ -76,3 +76,49 @@ cargo run -- migrate
 ```
 
 and apply everything under `migrations/` automatically. That's another very common senior/backend engineering pattern.
+
+I’d work on **migration management** next.
+
+You already started doing production-style DB changes:
+
+```text
+idx_orders_created_at
+```
+
+But right now it was manually run in pgAdmin. The next senior-engineer step is making DB changes reproducible.
+
+Build:
+
+```text
+migrations/
+  0001_initial_schema.sql
+  0002_orders_created_at_index.sql
+```
+
+and a simple command:
+
+```bash
+cargo run -- migrate
+```
+
+Why this is the best next step:
+
+```text
+Local DB
+Dev DB
+Future deployed DB
+```
+
+all need the same schema. Manual pgAdmin changes do not scale.
+
+After that, continue with:
+
+```text
+1. Migration runner
+2. POST /orders code review and optimization
+3. Realistic order data seeder
+4. Admin order filtering by status
+5. Composite index experiment with realistic data
+```
+
+So next feature: **migration runner + migrations table**.
