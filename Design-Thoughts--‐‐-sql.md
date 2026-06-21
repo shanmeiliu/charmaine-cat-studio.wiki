@@ -240,3 +240,95 @@ cargo run -- migrate
 to get the same schema.
 
 That's a very common production pattern and a good step toward treating Charmaine Cat Studio like a real backend system rather than a demo project.
+
+I would actually split this into two commits because they represent two different engineering improvements.
+
+### Charmaine Cat Studio
+
+```bash
+git commit -m "Add SQL migration runner"
+```
+
+This commit includes:
+
+```text
+✓ migrations/ folder
+✓ schema_migrations table
+✓ cargo run -- migrate
+✓ migration tracking
+✓ transactional migration execution
+✓ migration documentation
+```
+
+---
+
+### Earlier performance work
+
+If not already committed:
+
+```bash
+git commit -m "Add product cache and orders created_at index"
+```
+
+This commit includes:
+
+```text
+✓ Product list in-memory cache
+✓ Cache invalidation
+✓ Performance benchmarking
+✓ idx_orders_created_at migration
+```
+
+---
+
+For an interviewer, these are actually two separate stories:
+
+### Story 1: Performance
+
+```text
+Improved product endpoint throughput from ~6.5k RPS
+to ~30.6k RPS using an in-memory cache.
+
+Analyzed PostgreSQL query plans using EXPLAIN ANALYZE
+and reduced admin order query execution time from
+12.6ms to 0.45ms by adding a created_at index.
+```
+
+### Story 2: Reliability
+
+```text
+Built a lightweight migration framework for a Rust/Axum
+application.
+
+Added versioned SQL migrations, schema tracking,
+transactional execution, and repeatable database
+deployment across environments.
+```
+
+---
+
+After this commit, my next project would be:
+
+```text
+Catbench Distributed Load Generation
+```
+
+because then you'll be able to answer:
+
+> "What happens when a single machine can't generate enough traffic?"
+
+That's where things start getting really interesting:
+
+```text
+catbench agent
+        ↓
+multiple laptops / VMs
+        ↓
+coordinator
+        ↓
+aggregate metrics
+        ↓
+100k+ RPS testing
+```
+
+and it teaches networking, coordination, aggregation, and large-scale benchmarking. That's a very senior-engineer type project.
