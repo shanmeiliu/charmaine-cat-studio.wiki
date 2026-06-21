@@ -122,3 +122,121 @@ After that, continue with:
 ```
 
 So next feature: **migration runner + migrations table**.
+
+Correct. In your current implementation, it is essentially **idempotent**.
+
+When you ran:
+
+```text id="g0p8lu"
+[migrate] applied 0001_initial_schema.sql
+[migrate] applied 0002_orders_created_at_index.sql
+[migrate] applied 0003_orders_created_at_index.sql
+```
+
+the runner also inserted records into:
+
+```sql id="j9o9p0"
+schema_migrations
+```
+
+If you run again:
+
+```bash id="h3w4zs"
+cargo run -- migrate
+```
+
+you should see something like:
+
+```text id="n7b76i"
+[migrate] skipped 0001_initial_schema.sql
+[migrate] skipped 0002_orders_created_at_index.sql
+[migrate] skipped 0003_orders_created_at_index.sql
+[migrate] done
+```
+
+because they are already recorded.
+
+---
+
+You can verify:
+
+```sql id="nnc4qr"
+SELECT *
+FROM schema_migrations
+ORDER BY version;
+```
+
+You should see:
+
+```text id="qoz9wz"
+0001_initial_schema.sql
+0002_orders_created_at_index.sql
+0003_orders_created_at_index.sql
+```
+
+---
+
+One thing I noticed:
+
+```text id="nqwjkj"
+0002_orders_created_at_index.sql
+0003_orders_created_at_index.sql
+```
+
+appear to both be related to the same index.
+
+I'd check the contents:
+
+```bash id="0y9a5w"
+cat ../../migrations/0002_orders_created_at_index.sql
+cat ../../migrations/0003_orders_created_at_index.sql
+```
+
+If both contain:
+
+```sql id="gpkecf"
+CREATE INDEX IF NOT EXISTS idx_orders_created_at
+ON orders(created_at DESC);
+```
+
+that's not harmful because of:
+
+```sql id="9z5ahf"
+IF NOT EXISTS
+```
+
+but it means you accidentally created two migrations for the same change.
+
+In a real project I'd probably:
+
+```text id="k89b44"
+keep 0003
+delete 0002
+```
+
+or vice versa before anyone else uses the repo.
+
+---
+
+The biggest win is that from now on when you add something like:
+
+```sql id="zzm0pm"
+CREATE INDEX idx_orders_status_created_at
+ON orders(status, created_at DESC);
+```
+
+you create:
+
+```text id="1vprb4"
+migrations/0004_orders_status_created_at_index.sql
+```
+
+commit it, and every environment can run:
+
+```bash id="03b14m"
+cargo run -- migrate
+```
+
+to get the same schema.
+
+That's a very common production pattern and a good step toward treating Charmaine Cat Studio like a real backend system rather than a demo project.
