@@ -81,3 +81,63 @@ catbench POST /orders before/after if possible.
 Expected commit message:
 Optimize order creation product lookup
 ```
+Codex’s change looks correct and nicely scoped.
+
+It changed `/orders` from:
+
+```text
+SELECT product once to calculate total
+SELECT product again to insert order_items
+```
+
+to:
+
+```text
+SELECT product once
+store product info in Vec<OrderProductLine>
+reuse it for order_items insert
+```
+
+That should reduce DB round trips, especially for carts with multiple items.
+
+Test API still works:
+
+```bash
+cd ~/Documents/charmaine-cat-studio/apps/api
+cargo fmt
+cargo check
+cargo run
+```
+
+In another terminal:
+
+```bash
+curl -X POST http://localhost:8080/orders \
+  -H "Content-Type: application/json" \
+  -d '{"items":[{"product_id":"8704b2c1-ca40-4dd6-a2e0-5445e3bad6e9","quantity":1}]}' | jq
+```
+
+Then benchmark:
+
+```bash
+cd ~/Documents/catbench
+
+./catbench run \
+  --url http://localhost:8080/orders \
+  --method POST \
+  --duration 10s \
+  --concurrency 10 \
+  --header "Content-Type: application/json" \
+  --body '{"items":[{"product_id":"8704b2c1-ca40-4dd6-a2e0-5445e3bad6e9","quantity":1}]}' \
+  --save results/orders-after-single-product-lookup.json
+```
+
+Compare against your previous pool-20 result:
+
+```bash
+./catbench compare \
+  results/orders-dbpool20.json \
+  results/orders-after-single-product-lookup.json
+```
+
+Expected improvement may be small for one-item orders, because it only removes one SELECT. The improvement should be more visible with multi-item carts.
