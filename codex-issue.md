@@ -1,3 +1,88 @@
+That makes it easier.
+
+Since you installed with Homebrew, I would first see what versions are available:
+
+```bash id="gkh1ya"
+brew info codex
+```
+
+If Homebrew only offers `0.141.0`, I'd switch to the npm version because npm makes pinning versions much easier.
+
+### Remove Homebrew version
+
+```bash id="g4f5nh"
+brew uninstall codex
+```
+
+Verify:
+
+```bash id="7dwxw4"
+which codex
+```
+
+Should return nothing.
+
+---
+
+### Clean Codex state
+
+```bash id="rrs0xa"
+rm -rf ~/.codex
+
+find ~/Documents -name ".codex" -type d -exec rm -rf {} +
+```
+
+---
+
+### Install pinned npm version
+
+```bash id="wq1w5t"
+npm install -g @openai/codex@0.140.0
+```
+
+Verify:
+
+```bash id="z8vhsx"
+codex --version
+```
+
+Expected:
+
+```text id="ggjlwm"
+codex-cli 0.140.0
+```
+
+---
+
+### Re-authenticate
+
+If needed:
+
+```bash id="4m2pme"
+codex login
+```
+
+---
+
+### Test in an empty folder first
+
+```bash id="1wb3q4"
+mkdir -p ~/tmp-codex-test
+cd ~/tmp-codex-test
+codex
+```
+
+If it survives there, then test in:
+
+```bash id="tzv44j"
+cd ~/Documents/charmaine-cat-studio
+codex
+```
+
+---
+
+One more thing: you're on an **Intel Mac** (`MacBookPro` + earlier logs showed macOS 10.15). Most of the reported `SIGTRAP` issues I've seen have been disproportionately affecting Intel Macs. If `0.140.0` is stable, I would stay on that version until a newer release explicitly mentions fixing the crash.
+
 Yep, Homebrew is giving you only `0.141.0`.
 
 Switch to npm pinned version:
