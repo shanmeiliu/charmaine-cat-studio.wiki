@@ -256,3 +256,98 @@ git add apps/api/src/main.rs apps/api/src/metrics
 git commit -m "Add internal metrics registry and request middleware"
 git push
 ```
+
+```bash
+[charmaineliu:~/Documents/catbench]$ ./catbench run \                                                  (main✱) 
+  --url http://localhost:8080/products \
+  --duration 10s \
+  --concurrency 50
+
+curl http://localhost:8080/metrics | jq
+Target: http://localhost:8080/products
+Method: GET
+
+Requests:     293130
+Concurrency:  50
+Success:      293130
+Errors:       0
+Duration:     10.001809s
+RPS:          29307.70
+
+Latency:
+p50:          1.516ms
+p95:          2.749ms
+p99:          4.314ms
+max:          205.776ms
+
+Status Codes:
+200:          293130
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+100   489  100   489    0     0   889k      0 --:--:-- --:--:-- --:--:--  477k
+{
+  "uptime_seconds": 855,
+  "requests_total": 293135,
+  "requests_per_endpoint": {
+    "/products": 293132,
+    "/metrics": 2,
+    "/health": 1
+  },
+  "requests_per_method": {
+    "GET": 293135
+  },
+  "errors_total": 0,
+  "cache": {
+    "hits": 293131,
+    "misses": 1
+  },
+  "latency_per_endpoint": {
+    "/health": {
+      "requests": 1,
+      "total_micros": 13,
+      "average_micros": 13,
+      "max_micros": 13
+    },
+    "/metrics": {
+      "requests": 2,
+      "total_micros": 270,
+      "average_micros": 135,
+      "max_micros": 137
+    },
+    "/products": {
+      "requests": 293132,
+      "total_micros": 44271095,
+      "average_micros": 151,
+      "max_micros": 141112
+    }
+  }
+}
+```
+Excellent — this confirms observability is working under load.
+
+Interesting note:
+
+```text
+Catbench p50: 1.516ms
+Server average: 151µs
+```
+
+That difference is normal because Catbench measures full client-side round trip, while your server metrics measure only backend handler/middleware time.
+
+Also:
+
+```text
+cache hits:   293131
+cache misses: 1
+```
+
+Perfect cache behavior.
+
+Commit it:
+
+```bash
+cd ~/Documents/charmaine-cat-studio
+git add apps/api/src/main.rs apps/api/src/metrics
+git commit -m "Add internal metrics registry and request middleware"
+git push
+```
